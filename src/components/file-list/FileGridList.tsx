@@ -2,7 +2,13 @@
 import type { ListRef } from "nsh";
 import { cleanup, effect, Image, List, View } from "nsh";
 import type { FileEntry } from "explorer-fs";
-import { displayEntryName, isPreviewableImage, isSvgEntry, pathToFileUrl } from "../../format";
+import {
+  canShowShellThumbnail,
+  displayEntryName,
+  isPreviewableImage,
+  isSvgEntry,
+  pathToFileUrl,
+} from "../../format";
 import {
   cancelFileDrag,
   clearSelection,
@@ -44,6 +50,14 @@ import {
   svgThumbCacheKey,
   svgThumbCacheVersion,
 } from "./svgThumbnailCache";
+import {
+  getCachedShellThumbnail,
+  GRID_THUMBNAIL_EDGE,
+  markShellThumbnailFailed,
+  requestShellThumbnail,
+  shellThumbCacheKey,
+  shellThumbCacheVersion,
+} from "./shellThumbnailCache";
 import {
   createMarqueeController,
   estimateGridContentHeight,
@@ -99,6 +113,64 @@ function SvgGridThumbnail(props: {
             class="size-full object-contain"
           />
         </View>
+        <GitStatusBadgeOverlay path={props.entry.path} iconSize={props.iconSize} />
+      </View>
+    </If>
+  );
+}
+
+function ShellGridThumbnail(props: {
+  entry: FileEntry;
+  iconSize: number;
+  thumbClass: string;
+  iconBoxClass: string;
+}) {
+  const thumbKey = () =>
+    shellThumbCacheKey(
+      props.entry.path,
+      props.entry.modifiedMs,
+      props.entry.size,
+      GRID_THUMBNAIL_EDGE,
+    );
+
+  effect(() => {
+    const e = props.entry;
+    const key = shellThumbCacheKey(e.path, e.modifiedMs, e.size, GRID_THUMBNAIL_EDGE);
+    if (!getCachedShellThumbnail(key)) {
+      requestShellThumbnail(e.path, e.modifiedMs, e.size, GRID_THUMBNAIL_EDGE);
+    }
+  });
+
+  const readyUrl = () => {
+    void shellThumbCacheVersion();
+    const state = getCachedShellThumbnail(thumbKey());
+    return state?.status === "ready" ? state.url : "";
+  };
+
+  return (
+    <If
+      when={readyUrl().length > 0}
+      else={
+        <View class={`${props.iconBoxClass} items-center justify-end pb-0.5`}>
+          <FileEntryIcon entry={props.entry} size={props.iconSize} />
+        </View>
+      }
+    >
+      <View class={`relative ${props.thumbClass} items-center justify-end`}>
+        <Image
+          testID="grid-shell-thumbnail"
+          src={readyUrl()}
+          onError={() =>
+            markShellThumbnailFailed(
+              props.entry.path,
+              props.entry.modifiedMs,
+              props.entry.size,
+              GRID_THUMBNAIL_EDGE,
+            )
+          }
+          style={{ objectPosition: "center bottom" }}
+          class={`size-full object-contain ${props.entry.isHidden ? "opacity-50" : ""}`}
+        />
         <GitStatusBadgeOverlay path={props.entry.path} iconSize={props.iconSize} />
       </View>
     </If>
@@ -334,37 +406,52 @@ export function FileGridList(props: {
                                   else={
                                     <If
                                       when={
-                                        isPreviewableImage(entry()) &&
-                                        !isArchiveView(entry().path) &&
-                                        !failedThumbnails()[entry().path]
+                                        canShowShellThumbnail(entry()) &&
+                                        !isArchiveView(entry().path)
                                       }
                                       else={
-                                        <View
-                                          class={`${gridMetrics().iconBoxClass} items-center justify-end pb-0.5`}
+                                        <If
+                                          when={
+                                            isPreviewableImage(entry()) &&
+                                            !isArchiveView(entry().path) &&
+                                            !failedThumbnails()[entry().path]
+                                          }
+                                          else={
+                                            <View
+                                              class={`${gridMetrics().iconBoxClass} items-center justify-end pb-0.5`}
+                                            >
+                                              <FileEntryIcon
+                                                entry={entry()}
+                                                size={gridMetrics().iconSize}
+                                              />
+                                            </View>
+                                          }
                                         >
-                                          <FileEntryIcon
-                                            entry={entry()}
-                                            size={gridMetrics().iconSize}
-                                          />
-                                        </View>
+                                          <View
+                                            class={`relative ${gridMetrics().thumbClass} items-center justify-end`}
+                                          >
+                                            <Image
+                                              src={pathToFileUrl(entry().path)}
+                                              onError={() => markThumbnailFailed(entry().path)}
+                                              style={{ objectPosition: "center bottom" }}
+                                              class={`size-full object-contain ${
+                                                entry().isHidden ? "opacity-50" : ""
+                                              }`}
+                                            />
+                                            <GitStatusBadgeOverlay
+                                              path={entry().path}
+                                              iconSize={gridMetrics().iconSize}
+                                            />
+                                          </View>
+                                        </If>
                                       }
                                     >
-                                      <View
-                                        class={`relative ${gridMetrics().thumbClass} items-center justify-end`}
-                                      >
-                                        <Image
-                                          src={pathToFileUrl(entry().path)}
-                                          onError={() => markThumbnailFailed(entry().path)}
-                                          style={{ objectPosition: "center bottom" }}
-                                          class={`size-full object-contain ${
-                                            entry().isHidden ? "opacity-50" : ""
-                                          }`}
-                                        />
-                                        <GitStatusBadgeOverlay
-                                          path={entry().path}
-                                          iconSize={gridMetrics().iconSize}
-                                        />
-                                      </View>
+                                      <ShellGridThumbnail
+                                        entry={entry()}
+                                        iconSize={gridMetrics().iconSize}
+                                        thumbClass={gridMetrics().thumbClass}
+                                        iconBoxClass={gridMetrics().iconBoxClass}
+                                      />
                                     </If>
                                   }
                                 >

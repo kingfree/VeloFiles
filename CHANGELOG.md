@@ -5,6 +5,11 @@ All notable changes to **VeloFiles** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Video Poster Thumbnails in Grid & Details Views**: Grid view and the Details pane now show the same poster frame Windows Explorer does for video files (and for any other format an installed codec or thumbnail pack provides), extracted through the shell thumbnail provider with a bounded in-memory cache; files without a provider keep their file icon.
+
 ## [0.4.3] - 2026-12-13
 
 ### Added

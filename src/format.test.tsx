@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import type { FileEntry } from "explorer-fs";
 import { OsShell } from "os-shell";
 import {
+  canShowShellThumbnail,
   displayEntryName,
   fileUrlsToPaths,
   fileUrlToPath,
@@ -177,4 +178,36 @@ test("formats displayEntryName with extension toggle and groups entries like Win
     "A long time ago",
     "Unspecified",
   ]);
+});
+
+test("asks Windows Shell for posters on videos and unclassified file types", () => {
+  const mk = (name: string, kind: FileEntry["kind"], isDir = false): FileEntry => ({
+    name,
+    path: `C:\\media\\${name}`,
+    isDir,
+    isHidden: false,
+    size: 1,
+    modifiedMs: 1,
+    extension: isDir ? "" : (name.split(".").pop() ?? "").toLowerCase(),
+    kind: isDir ? "folder" : kind,
+  });
+
+  // Videos (whatever container the classifier recognises) and unknown types that a codec or
+  // thumbnail pack may have registered a provider for.
+  expect(canShowShellThumbnail(mk("a.mp4", "video"))).toBe(true);
+  expect(canShowShellThumbnail(mk("b.mkv", "video"))).toBe(true);
+  expect(canShowShellThumbnail(mk("c.rmvb", "video"))).toBe(true);
+  expect(canShowShellThumbnail(mk("d.xyz", "file"))).toBe(true);
+
+  // Everything this app renders itself, or that never has a poster, keeps its icon.
+  expect(canShowShellThumbnail(mk("e.png", "image"))).toBe(false);
+  expect(canShowShellThumbnail(mk("f.svg", "image"))).toBe(false);
+  expect(canShowShellThumbnail(mk("g.txt", "document"))).toBe(false);
+  expect(canShowShellThumbnail(mk("h.rs", "code"))).toBe(false);
+  expect(canShowShellThumbnail(mk("i.zip", "archive"))).toBe(false);
+  // 3MF has its own embedded slicer preview in the Details pane.
+  expect(canShowShellThumbnail(mk("model.3mf", "file"))).toBe(false);
+  expect(canShowShellThumbnail(mk("j.mp3", "audio"))).toBe(false);
+  expect(canShowShellThumbnail(mk("k.exe", "executable"))).toBe(false);
+  expect(canShowShellThumbnail(mk("clips", "folder", true))).toBe(false);
 });

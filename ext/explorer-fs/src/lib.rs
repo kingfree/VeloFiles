@@ -798,6 +798,12 @@ mod tests {
         assert_eq!(ops::classify_kind(false, "rs"), FileKind::Code);
         assert_eq!(ops::classify_kind(false, "png"), FileKind::Image);
         assert_eq!(ops::classify_kind(false, "zip"), FileKind::Archive);
+        assert_eq!(ops::classify_kind(false, "mp4"), FileKind::Video);
+        assert_eq!(ops::classify_kind(false, "mkv"), FileKind::Video);
+        assert_eq!(ops::classify_kind(false, "rmvb"), FileKind::Video);
+        assert_eq!(ops::classify_kind(false, "m2ts"), FileKind::Video);
+        // MPEG transport streams share the extension with TypeScript sources.
+        assert_eq!(ops::classify_kind(false, "ts"), FileKind::Code);
         assert_eq!(ops::classify_kind(false, "unknown"), FileKind::File);
     }
 

@@ -202,6 +202,23 @@ export function isPreviewableImage(entry: FileEntry): boolean {
   return !entry.isDir && PREVIEWABLE_IMAGE_EXTS.has(entry.extension.toLowerCase());
 }
 
+/**
+ * Returns true when Windows Shell may hold a poster or preview image for the entry.
+ *
+ * The shell decides by file type (`IShellItemImageFactory`), so the check only has to rule out
+ * what this app already renders itself: raster images and SVG. `video` covers every container
+ * `explorer-fs` classifies as video; `file` is the classifier's fallback for unknown
+ * extensions, which is where codec and thumbnail packs (K-Lite, Icaros, vendor codecs, ...)
+ * register formats this app has never heard of. Entries without a provider fail fast and keep
+ * their file icon.
+ */
+export function canShowShellThumbnail(entry: FileEntry): boolean {
+  if (entry.isDir || isSvgEntry(entry) || isPreviewableImage(entry)) return false;
+  // 3MF keeps the slicer plate image embedded in the package, not the shell's folder preview.
+  if (entry.extension.toLowerCase() === "3mf") return false;
+  return entry.kind === "video" || entry.kind === "file";
+}
+
 export function isSvgEntry(entry: FileEntry): boolean {
   return !entry.isDir && entry.extension.toLowerCase() === "svg";
 }

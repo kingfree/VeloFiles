@@ -4,6 +4,11 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Added
+- **网格视图与详细信息窗格视频封面缩略图**：通过 Windows Shell 缩略图提供程序提取与资源管理器一致的视频首帧封面（也覆盖已安装解码器或缩略图插件所支持的其它格式），带容量受限的内存缓存；没有缩略图提供程序的文件继续显示文件图标。
+
 ## [0.4.3] - 2026-12-13
 
 ### Added

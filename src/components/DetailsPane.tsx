@@ -3,6 +3,7 @@ import type { FileEntry } from "explorer-fs";
 import { FilePreview } from "file-preview";
 import { OsShell } from "os-shell";
 import {
+  canShowShellThumbnail,
   folderTitleFromPath,
   formatBytes,
   formatDate,
@@ -14,6 +15,7 @@ import {
 import { t } from "../i18n";
 import { FileEntryIcon } from "./FileEntryIcon";
 import { Model3dViewer } from "./Model3dViewer";
+import { DETAILS_THUMBNAIL_EDGE } from "./file-list/shellThumbnailCache";
 import {
   activeDialog,
   archivePasswordsVersion,
@@ -99,6 +101,20 @@ export function DetailsPane() {
     async (path) => FilePreview.thumbnailUrl(path),
   );
 
+  const shellThumb = resource(
+    () => {
+      const entry = primarySelectedEntry();
+      if (!entry || isArchiveView(entry.path) || !canShowShellThumbnail(entry)) {
+        return undefined;
+      }
+      return `${entry.path}\0${entry.modifiedMs}\0${entry.size}`;
+    },
+    async (key) => {
+      const path = key.split("\0")[0] ?? "";
+      return (await OsShell.fileThumbnail(path, DETAILS_THUMBNAIL_EDGE)) ?? "";
+    },
+  );
+
   const svgPreview = resource(
     () => {
       const entry = primarySelectedEntry();
@@ -167,6 +183,7 @@ export function DetailsPane() {
       return svgPreview()?.imageUrl ?? "";
     }
     if (isPreviewableImage(entry)) return pathToFileUrl(entry.path);
+    if (canShowShellThumbnail(entry)) return shellThumb() ?? "";
     if (!entry.isDir && entry.extension.toLowerCase() === "3mf") {
       return embeddedThumb() ?? "";
     }

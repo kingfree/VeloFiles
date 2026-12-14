@@ -18,6 +18,7 @@ mod packaged_verbs;
 mod quick_access;
 mod sort;
 mod sta;
+mod thumbnails;
 mod trash;
 
 use nsh_core::prelude::*;
@@ -455,10 +456,29 @@ impl OsShell {
         logging::recent_logs(max_lines, errors_only)
     }
 
+    /// Returns a `data:image/jpeg;base64,...` poster thumbnail rendered by the Windows Shell
+    /// thumbnail provider for a file (videos, PDFs, Office documents, ...).
+    ///
+    /// Returns `null` when the shell has no thumbnail handler or extraction fails.
+    pub async fn file_thumbnail(path: String, max_edge: u32) -> Option<String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            blocking(move || thumbnails::thumbnail_data_uri(&path, max_edge))
+                .await
+                .unwrap_or_default()
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = (path, max_edge);
+            None
+        }
+    }
+
     /// Releases transient per-file icon caches and asks the OS to trim the process working set
     /// when VeloFiles is sitting idle in the background/system tray.
     pub fn trim_memory() {
         icons::trim_icon_cache();
+        thumbnails::trim_thumbnail_cache();
         #[cfg(windows)]
         {
             use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
